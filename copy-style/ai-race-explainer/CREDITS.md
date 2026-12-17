@@ -9,3 +9,8 @@
 | img/sf.jpg | [San Francisco skyline - dusk.JPG](https://commons.wikimedia.org/wiki/File:San_Francisco_skyline_-_dusk.JPG) | Basil D Soufi | CC BY-SA 4.0 |
 
 Photos were darkened, cropped and zoomed for the video. If you post it, keep these credits (in the video's end card and/or the description).
+
+# Music and sound effects
+
+Original, made for this video by `audio/make_audio.py` (synthesized from scratch, no samples), so they're free to use.
+It's modelled on the reference's sound: a dark ~90 BPM cinematic hip-hop beat with heavy sub-bass, plus whooshes, impacts, glitches and digital blips on the edits.
