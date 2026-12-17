@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Example: The AI race (documentary explainer style)</title>
+<style>
+  @font-face { font-family: Inter; font-weight: 400; src: url(fonts/inter-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: Inter; font-weight: 600; src: url(fonts/inter-latin-600-normal.woff2) format("woff2"); }
+  @font-face { font-family: Inter; font-weight: 800; src: url(fonts/inter-latin-800-normal.woff2) format("woff2"); }
+  @font-face { font-family: Inter; font-weight: 900; src: url(fonts/inter-latin-900-normal.woff2) format("woff2"); }
+  @font-face { font-family: Plex; font-weight: 500; src: url(fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2"); }
+
+  :root {
+    --u: 1px;                 /* one unit = one pixel on a 1080 px tall frame */
+    --bg: #0a0b12;            /* near-black navy */
+    --ink: #f4f4f2;           /* caption white */
+    --dim: rgba(244,244,242,.62);
+    --g1: #6a7fd6;            /* gradient: blue */
+    --g2: #e15eb3;            /* gradient: pink */
+    --g3: #f9a363;            /* gradient: orange */
+    --glow: 0 0 calc(14*var(--u)) rgba(255,255,255,.45), 0 0 calc(40*var(--u)) rgba(255,255,255,.18);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+  #stage { position: relative; width: 1920px; height: 1080px; background: var(--bg); overflow: hidden;
+           font-family: Inter, sans-serif; color: var(--ink); }
+  .scene { position: absolute; inset: 0; display: none; }
+
+  /* stand-in for the creator's own footage */
+  .footage { position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 62% 45%, #3a3f52 0%, #1b1e2a 45%, #0c0d14 100%); }
+  .footage::after { content: ""; position: absolute; inset: 0; opacity: .18;
+    background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 2px, transparent 2px 4px); }
+  .footage .tag { position: absolute; left: calc(60*var(--u)); bottom: calc(48*var(--u));
+    font: 600 calc(18*var(--u)) Inter; letter-spacing: .2em; color: rgba(255,255,255,.35); }
+  .silhouette { position: absolute; left: 50%; bottom: 0; width: calc(520*var(--u)); height: calc(760*var(--u));
+    transform: translateX(-50%); background: radial-gradient(ellipse at 50% 22%, #4b5166 0 17%, transparent 17.5%),
+    radial-gradient(ellipse at 50% 100%, #3d4256 0 52%, transparent 52.5%); opacity: .8; }
+
+  /* spread captions: words sit in fixed slots across the frame and pop on one by one */
+  .spread { position: absolute; left: calc(110*var(--u)); right: calc(110*var(--u));
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-weight: 400; font-size: calc(42*var(--u)); text-shadow: var(--glow); }
+  .spread span { opacity: 0; will-change: opacity, filter; }
+
+  /* the big slam word */
+  .slam { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .slam .word { font: 800 calc(330*var(--u)) Inter; letter-spacing: -0.05em; line-height: 1; text-shadow: var(--glow); }
+  .slam canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+
+  /* chapter bar */
+  .chapter { position: absolute; left: 0; right: 0; top: 50%; height: 0; }
+  .chapter .bar { position: absolute; top: calc(-9*var(--u)); height: calc(18*var(--u));
+    background: linear-gradient(90deg, var(--g1), var(--g2) 55%, var(--g3));
+    box-shadow: 0 0 calc(30*var(--u)) rgba(225,94,179,.55), 0 0 calc(90*var(--u)) rgba(249,163,99,.25); }
+  .chapter .title { position: absolute; top: calc(-18*var(--u)); white-space: pre;
+    font: 500 calc(34*var(--u)) Plex, monospace; letter-spacing: .55em; text-shadow: var(--glow); }
+
+  /* cards */
+  .card { position: absolute; border-radius: calc(20*var(--u)); overflow: hidden; }
+  .card .fill { position: absolute; inset: 0; }
+  .card .grain { position: absolute; inset: 0; opacity: .22; mix-blend-mode: overlay; }
+  .card .lab { position: absolute; top: calc(34*var(--u)); font: 400 calc(26*var(--u)) Inter; color: rgba(255,255,255,.72); }
+  .card .lab.l { left: calc(40*var(--u)); } .card .lab.r { right: calc(40*var(--u)); color: #fff; }
+  .card .big { position: absolute; left: 0; right: 0; top: 68%; transform: translateY(-58%); text-align: center;
+    font: 800 calc(230*var(--u)) Inter; letter-spacing: -0.045em; line-height: 1; white-space: nowrap;
+    text-shadow: 0 calc(6*var(--u)) calc(40*var(--u)) rgba(0,0,0,.35); }
+  .card .big span { display: inline-block; opacity: 0; }
+  .card .sub { position: absolute; left: calc(70*var(--u)); right: calc(70*var(--u)); top: 66%;
+    display: flex; justify-content: space-between; font: 400 calc(26*var(--u)) Inter; top: 82% !important; }
+  .card .sub span { opacity: 0; }
+  .bottom { top: calc(950*var(--u)); left: calc(72*var(--u)); right: calc(72*var(--u)); font-size: calc(48*var(--u)); }
+
+  /* the number */
+  .num { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center;
+    font: 800 calc(128*var(--u)) Inter; letter-spacing: -0.04em; text-shadow: 0 0 calc(24*var(--u)) rgba(255,255,255,.55), 0 0 calc(80*var(--u)) rgba(255,255,255,.25);
+    font-variant-numeric: tabular-nums; }
+  .photo { background-size: cover; background-position: center; }
+  .footage.photo::after { opacity: .1; }
+  .credits { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: calc(14*var(--u)); font: 400 calc(26*var(--u)) Inter; color: var(--dim); }
+  .credits .ct { font: 500 calc(24*var(--u)) Plex, monospace; letter-spacing: .5em; color: var(--ink); margin-bottom: calc(18*var(--u)); text-shadow: var(--glow); }
+  .fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- 1 · spread captions over footage, then the slam word -->
+  <section class="scene" id="s1">
+    <div class="footage photo" id="s1bg" style="background-image:linear-gradient(rgba(10,11,18,.35),rgba(10,11,18,.7)),url(img/sf.jpg)"></div>
+    <div class="spread" id="cap1" style="top:calc(500*var(--u))"></div>
+    <div class="slam" id="slam"><div class="word" id="slamWord">smarter AI</div><canvas id="slamPix"></canvas></div>
+  </section>
+
+  <!-- 2 · chapter bar -->
+  <section class="scene" id="s2">
+    <div class="chapter"><div class="title" id="chTitle"></div><div class="bar" id="chBar"></div></div>
+  </section>
+
+  <!-- 3 · cards -->
+  <section class="scene" id="s3">
+    <div id="cards"></div>
+    <div class="spread bottom" id="bot1"></div>
+    <div class="spread bottom" id="bot2"></div>
+    <div class="spread bottom" id="bot3"></div>
+  </section>
+
+  <!-- 4 · the number -->
+  <section class="scene" id="s4">
+    <div class="footage photo" id="s4bg" style="background-image:linear-gradient(rgba(10,11,18,.6),rgba(10,11,18,.82)),url(img/racks.jpg)"></div>
+    <div class="spread" id="cap4" style="top:calc(250*var(--u))"></div>
+    <div class="num" id="num"></div>
+    <div class="spread" id="cap5" style="top:calc(760*var(--u)); left:calc(560*var(--u)); right:calc(560*var(--u)); font-size:calc(36*var(--u))"></div>
+  </section>
+
+  <section class="scene" id="s5">
+    <div class="credits" id="credits">
+      <div class="ct">PHOTOS · WIKIMEDIA COMMONS</div>
+      <div>Sam Altman, Dario Amodei: TechCrunch, CC BY 2.0</div>
+      <div>NVIDIA H100: Geekerwan, CC BY 3.0</div>
+      <div>Server racks: Carl Lender, CC BY 2.0</div>
+      <div>San Francisco skyline: Basil D Soufi, CC BY-SA 4.0</div>
+    </div>
+  </section>
+
+  <div class="fade" id="fade"></div>
+</div>
+
+<svg width="0" height="0" style="position:absolute">
+  <filter id="noise"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix type="saturate" values="0"/></filter>
+</svg>
+
+<script>
+/* Deterministic: everything is a pure function of time t (seconds). */
+const DURATION = 18;
+const W = 1920, H = 1080;
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const prog = (t, start, dur) => clamp((t - start) / dur);
+const outExpo = k => k >= 1 ? 1 : 1 - Math.pow(2, -10 * k);
+const outCubic = k => 1 - Math.pow(1 - k, 3);
+const inOutCubic = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const WORD_GAP = 0.17;   // measured: a new caption word every ~5 frames at 30 fps
+
+function fillSpread(el, words) { el.innerHTML = words.map(w => `<span>${w}</span>`).join(""); }
+function showSpread(el, t, start, end = Infinity) {
+  [...el.children].forEach((s, i) => {
+    const k = prog(t, start + i * WORD_GAP, 0.07);          // ~2 frame pop
+    const out = t >= end ? 0 : 1;
+    s.style.opacity = k * out;
+    s.style.filter = `blur(${(1 - k) * 8}px)`;
+  });
+}
+
+/* ---------- content ---------- */
+fillSpread($("cap1"), ["In", "San", "Francisco,", "two", "companies", "are", "racing", "to", "build"]);
+fillSpread($("bot1"), ["OpenAI,", "led", "by", "Sam Altman"]);
+fillSpread($("bot2"), ["Anthropic,", "led", "by", "Dario Amodei"]);
+fillSpread($("bot3"), ["Both", "run", "on", "chips"]);
+fillSpread($("cap4"), ["To", "win,", "you", "need"]);
+$("num").innerHTML = ["Chips.", "Power.", "Trust."].map(w => `<span style="display:inline-block;opacity:0;margin:0 .18em">${w}</span>`).join("");
+fillSpread($("cap5"), ["and", "the", "race", "is", "on"]);
+
+const CARDS = [
+  { label: "OpenAI", idx: "01", big: "ChatGPT", sub: ["launched", "Nov", "2022"], img: "altman.jpg", pos: "50% 20%", bg: "linear-gradient(160deg,#9aa6b8 0%,#56606f 48%,#252a33 100%)" },
+  { label: "Anthropic", idx: "02", big: "Claude", sub: ["first", "released", "2023"], img: "dario1.jpg", pos: "65% 25%", bg: "linear-gradient(170deg,#c48a62 0%,#6b4a45 45%,#1f1a22 100%)" },
+  { label: "Hardware", idx: "03", big: "GPUs", sub: ["the", "real", "fuel"], img: "gpu.png", pos: "40% 55%", bg: "linear-gradient(165deg,#5d6fb8 0%,#3a3570 50%,#14132a 100%)" },
+];
+const cardsEl = $("cards");
+CARDS.forEach(c => {
+  const d = document.createElement("div");
+  d.className = "card";
+  d.innerHTML = `<div class="fill photo" style="background-image:linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,.6)),url(img/${c.img});background-position:${c.pos}"></div>
+    <svg class="grain" width="100%" height="100%"><rect width="100%" height="100%" filter="url(#noise)"/></svg>
+    <div class="lab l">${c.label}</div><div class="lab r">${c.idx}</div>
+    <div class="big">${[...c.big].map(ch => `<span>${ch === " " ? "&nbsp;" : ch}</span>`).join("")}</div>
+    <div class="sub">${c.sub.map(w => `<span>${w}</span>`).join("")}</div>`;
+  cardsEl.appendChild(d);
+});
+
+const TITLE = "THE AI RACE";
+const GLYPHS = "abcdefghijklmnopqrstuvwxyz;:/=+<>?";
+
+/* ---------- timeline ---------- */
+const S = { s1: [0, 3.5], s2: [3.5, 5.6], s3: [5.6, 11.8], s4: [11.8, 16], s5: [16, 18] };
+
+function scene1(t) {
+  // slow push on the footage
+  $("s1bg").style.transform = `scale(${lerp(1, 1.06, t / 3.5)})`;
+  showSpread($("cap1"), t, 0.15, 1.75);
+
+  // slam: pixel mosaic (2 frames) -> tall stretch (3 frames) -> settle
+  const T0 = 1.8;
+  const word = $("slamWord"), pix = $("slamPix");
+  if (t < T0) { word.style.opacity = 0; pix.style.opacity = 0; return; }
+  const dt = t - T0;
+  if (dt < 0.07) {
+    word.style.opacity = 0; pix.style.opacity = 1;
+    drawPixelWord(pix, "smarter AI", 34);
+  } else {
+    pix.style.opacity = 0; word.style.opacity = 1;
+    const k = outExpo(prog(dt, 0.07, 0.33));
+    const sy = lerp(1.75, 1, k), sx = lerp(0.72, 1, k);
+    word.style.transform = `scale(${sx},${sy})`;
+  }
+}
+
+let lastPix = "";
+function drawPixelWord(canvas, text, block) {
+  const key = text + block;
+  if (lastPix === key) return;
+  lastPix = key;
+  const cw = Math.round(W / block), ch = Math.round(H / block);
+  canvas.width = cw; canvas.height = ch;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.fillStyle = "#f4f4f2";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = `800 ${330 * 1.6 / block}px Inter`;
+  ctx.save(); ctx.translate(cw / 2, ch / 2); ctx.scale(0.8, 1); ctx.fillText(text, 0, 0); ctx.restore();
+}
+
+function scene2(t) {
+  // dot -> bar -> bar slides right & shrinks to a chip, revealing decoding mono caps
+  const titleEl = $("chTitle"), bar = $("chBar");
+  const titleW = TITLE_W;
+  const left0 = (W - titleW) / 2;
+  const chipW = 46;
+  // phase a: dot appears and grows to a bar (0.08 -> 0.25)
+  const grow = outExpo(prog(t, 0.08, 0.22));
+  const barW0 = lerp(18, 440, grow);
+  let barL = W / 2 - 220 + 0;              // the bar grows from its left end
+  // phase b: slide away to the end of the title (0.55 -> 0.95)
+  const slide = inOutCubic(prog(t, 0.55, 0.45));
+  const barL1 = left0 + titleW + 24;
+  const left = lerp(barL, barL1, slide);
+  const width = lerp(barW0, chipW, slide);
+  bar.style.left = left + "px";
+  bar.style.width = width + "px";
+  bar.style.opacity = t < 0.08 ? 0 : 1;
+  bar.style.background = slide > 0.85 ? "var(--g3)" : "";
+
+  // title: characters behind the bar's left edge are revealed, then decode from scramble to final
+  titleEl.style.left = left0 + "px";
+  const revealX = left - left0;            // px of title uncovered
+  const charW = titleW / TITLE.length;
+  let out = "";
+  for (let i = 0; i < TITLE.length; i++) {
+    const c = TITLE[i];
+    if ((i + 0.5) * charW > revealX || slide === 0) { out += " "; continue; }
+    const settle = 0.85 + i * 0.03;        // left settles first
+    if (c === " " || t > settle) out += c;
+    else out += GLYPHS[(i * 7 + Math.floor(t * 30) * 3) % GLYPHS.length];
+  }
+  titleEl.textContent = out;
+}
+
+function layoutCards(t) {
+  // one wide card -> splits to two -> splits to three, each newcomer rises from below
+  const top = 64, h = 820, m = 72, gap = 26, full = W - 2 * m;
+  const s2 = inOutCubic(prog(t, 2.0, 0.42));   // second card arrives
+  const s3 = inOutCubic(prog(t, 4.0, 0.42));   // third card arrives
+  const n = 1 + s2 + s3;                         // fractional card count
+  const wEach = (full - gap * (n - 1)) / n;
+  const cards = [...cardsEl.children];
+  const rise = [outExpo(prog(t, 0.1, 0.45)), outExpo(prog(t, 2.0, 0.45)), outExpo(prog(t, 4.0, 0.45))];
+  const present = [1, s2, s3];
+  let x = m;
+  cards.forEach((c, i) => {
+    const w = wEach * present[i];
+    c.style.left = x + "px";
+    c.style.width = Math.max(0, w) + "px";
+    c.style.top = lerp(H + 40, top, rise[i]) + "px";
+    c.style.height = h + "px";
+    c.style.display = present[i] > 0.001 || i === 0 ? "block" : "none";
+    c.querySelector(".big").style.fontSize = Math.min(220, Math.max(0, w) * 0.8 / (CARDS[i].big.length * 0.6)) + "px";
+    x += w + gap * present[i];
+    // big title letter by letter, then small spread words
+    const tIn = [0.55, 2.5, 4.5][i];
+    [...c.querySelectorAll(".big span")].forEach((s, j) => {
+      const k = prog(t, tIn + j * 0.06, 0.06);
+      s.style.opacity = k;
+      s.style.transform = `scaleY(${lerp(1.5, 1, outCubic(k))})`;
+    });
+    [...c.querySelectorAll(".sub span")].forEach((s, j) => {
+      s.style.opacity = prog(t, tIn + 0.35 + j * WORD_GAP, 0.06);
+    });
+  });
+}
+
+function scene3(t) {
+  layoutCards(t);
+  showSpread($("bot1"), t, 0.25, 1.95);
+  showSpread($("bot2"), t, 2.25, 3.95);
+  showSpread($("bot3"), t, 4.25);
+}
+
+function scene5(t) {
+  const c = $("credits"); c.style.opacity = prog(t, 0.05, 0.25);
+}
+function scene4(t) {
+  $("s4bg").style.transform = `scale(${lerp(1.04, 1.12, t / 4.2)})`;
+  showSpread($("cap4"), t, 0.1);
+  const num = $("num");
+  [...num.children].forEach((w, i) => {
+    const k = prog(t, 1.0 + i * 0.45, 0.12);
+    w.style.opacity = k;
+    w.style.filter = `blur(${(1 - k) * 14}px)`;
+    w.style.transform = `scaleY(${lerp(1.5, 1, outExpo(k))})`;
+  });
+  showSpread($("cap5"), t, 2.6);
+}
+
+window.renderAt = function (t) {
+  for (const [id, [a, b]] of Object.entries(S)) {
+    const on = t >= a && t < b;
+    $(id).style.display = on ? "block" : "none";
+    if (!on) continue;
+    const lt = t - a;
+    ({ s1: scene1, s2: scene2, s3: scene3, s4: scene4, s5: scene5 })[id](lt);
+  }
+  $("fade").style.opacity = prog(t, DURATION - 0.35, 0.35);
+};
+window.DURATION = DURATION;
+let TITLE_W = 1060;
+const IMGS = ["sf.jpg", "racks.jpg", "altman.jpg", "dario1.jpg", "gpu.png"].map(f => { const i = new Image(); i.src = "img/" + f; return i.decode(); });
+window.ready = Promise.all([document.fonts.ready, ...IMGS]).then(() => {
+  const el = $("chTitle"); $("s2").style.display = "block"; el.textContent = TITLE;
+  TITLE_W = el.getBoundingClientRect().width; renderAt(0);
+});
+</script>
+</body>
+</html>
