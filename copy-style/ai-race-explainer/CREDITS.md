@@ -17,5 +17,8 @@ It's modelled on the reference's sound: a dark ~90 BPM cinematic hip-hop beat wi
 
 # Voice
 
-AI narration made with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (open-source text-to-speech, Apache 2.0), voice `am_michael`, via `audio/build_vo.py`.
-`build_vo.py` also times every caption, card and hit to the spoken words (`audio/timing.json`, `example/timing.js`).
+- `renders/example-with-voice-chatterbox.mp4` (current): narration by [Chatterbox](https://github.com/resemble-ai/chatterbox) from Resemble AI (open-source, MIT), built-in default voice.
+- `renders/example-with-voice.mp4` (earlier): narration by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), voice `am_michael`. Its voice track is `audio/vo_kokoro.wav`.
+
+`audio/build_vo.py` makes the narration, checks every line with Whisper speech recognition, and times every caption, card and hit to the real spoken words (`audio/timing.json`, `example/timing.js`).
+Note: Chatterbox audio carries Resemble AI's inaudible "Perth" watermark, which marks it as AI-generated.

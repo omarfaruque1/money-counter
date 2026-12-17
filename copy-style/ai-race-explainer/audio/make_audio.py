@@ -255,7 +255,7 @@ add(sfx, s3 - 0.8, riser(0.8), 0.4)
 # Scene 3: cards rise (whoosh), titles type (ticks), caption pops
 for t_card, title in ((s3 + 0.1, "ChatGPT"), (s3 + T["B2"], "Claude"), (s3 + T["B3"], "GPUs")):
     add(sfx, t_card - 0.05, whoosh(0.5, up=True), 0.75)
-    add(sfx, t_card + 0.32, impact(0.35), 0.6)
+    add(sfx, t_card + 0.1, impact(0.35), 0.5)        # lands before the voice line starts
     for j in range(len(title)):
         add(sfx, t_card + 0.45 + j * 0.06, tick(0.22), 0.8, pan=-0.3 + 0.1 * j)
 for key in ("bot1", "bot2", "bot3"):
@@ -287,7 +287,7 @@ vo = hp(vo, 80)
 vo = np.tanh(vo / (np.abs(vo).max() + 1e-9) * 1.8) / np.tanh(1.8)
 env = onepole(np.abs(vo), 6)                    # slow envelope of the voice
 duck = 1 - 0.55 * np.clip(env / (env.max() * 0.35), 0, 1)
-mix = music * 0.55 * duck + sfx * 0.7 * (0.75 + 0.25 * duck) + vo * 0.9
+mix = music * 0.55 * duck + sfx * 0.7 * (0.5 + 0.5 * duck) + vo * 0.9
 fade = np.ones(N)
 fn = int(1.2 * SR)
 fade[-fn:] = np.linspace(1, 0, fn) ** 1.5

@@ -1,17 +1,18 @@
-"""Make the narration with Kokoro (open-source TTS) and lay out the whole edit's timing around it.
+"""Make the narration with Chatterbox (default) or Kokoro, both open-source TTS, and lay out the whole edit's timing around it.
 
 Writes:
   audio/vo.wav          the voice track, full length
   audio/timing.json     every scene / line / word time (read by make_audio.py)
   example/timing.js     the same, for the video page
 
-Run with a Python that has kokoro-onnx + soundfile installed:
-  python build_vo.py <kokoro-v1.0.onnx> <voices-v1.0.bin>
+Chatterbox (Resemble AI, MIT), its built-in voice; needs chatterbox-tts installed:
+  HF_HUB_DISABLE_XET=1 python build_vo.py chatterbox
+Kokoro (am_michael); needs kokoro-onnx installed:
+  python build_vo.py kokoro <kokoro-v1.0.onnx> <voices-v1.0.bin>
 """
 import json, re, sys, os
 import numpy as np
 import soundfile as sf
-from kokoro_onnx import Kokoro
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VOICE, SPEED, SR = "am_michael", 1.1, 24000
@@ -35,11 +36,33 @@ def syllables(w):
     return max(1, len(re.findall(r"[aeiouy]+", k)) - (1 if k.endswith("e") and len(k) > 3 else 0))
 
 
-def trim(a, thr=0.012):
-    env = np.abs(a)
-    idx = np.where(env > thr)[0]
-    s, e = max(0, idx[0] - int(0.02 * SR)), min(len(a), idx[-1] + int(0.06 * SR))
+def trim(a, rel=0.06):
+    """Cut leading/trailing quiet using a 10 ms RMS envelope (robust to model noise floors)."""
+    hop = int(0.01 * SR)
+    env = np.array([np.sqrt((a[i:i + hop] ** 2).mean()) for i in range(0, len(a) - hop, hop)])
+    on = np.where(env > env.max() * rel)[0]
+    s = max(0, on[0] * hop - int(0.02 * SR))
+    e = min(len(a), (on[-1] + 1) * hop + int(0.08 * SR))
     return a[s:e]
+
+
+def whisper_onsets(text, a, model):
+    """Real word start times from Whisper, nudged to where the voice actually starts. None if words don't line up."""
+    import numpy as np
+    x16 = np.interp(np.arange(0, len(a), SR / 16000), np.arange(len(a)), a).astype(np.float32)
+    segs, _ = model.transcribe(x16, word_timestamps=True, language="en", beam_size=5)
+    ws = [w for sg in segs for w in sg.words]
+    if len(ws) != len(text.split()):
+        return None, " ".join(w.word.strip() for w in ws)
+    hop = int(0.01 * SR)
+    env = np.array([np.sqrt((a[i:i + hop] ** 2).mean()) for i in range(0, len(a) - hop, hop)])
+    thr = env.max() * 0.08
+    on = []
+    for w in ws:
+        i0, i1 = int(w.start / 0.01), max(int(w.start / 0.01) + 1, int(w.end / 0.01))
+        loud = np.where(env[i0:i1] > thr)[0]
+        on.append(round((i0 + (loud[0] if len(loud) else 0)) * 0.01, 3))
+    return on, " ".join(w.word.strip() for w in ws)
 
 
 def gaps(a, min_gap=0.1):
@@ -100,14 +123,39 @@ def word_onsets(text, a):
     return [round(x, 3) for x in on], round(dur, 3)
 
 
-def main(model, voices):
-    k = Kokoro(model, voices)
+def make_synth(engine, *args):
+    if engine == "kokoro":
+        from kokoro_onnx import Kokoro
+        k = Kokoro(*args)
+        return lambda text: k.create(text, voice=VOICE, speed=SPEED, lang="en-us")
+    import torch
+    from chatterbox.tts import ChatterboxTTS
+    m = ChatterboxTTS.from_pretrained(device="cuda" if torch.cuda.is_available() else "cpu")
+    def synth(text):
+        torch.manual_seed(11)                       # repeatable takes
+        w = m.generate(text, exaggeration=0.6, cfg_weight=0.45)
+        return w.squeeze(0).cpu().numpy(), m.sr
+    return synth
+
+
+def main(engine, *args):
+    synth = make_synth(engine, *args)
+    try:
+        from faster_whisper import WhisperModel
+        wmodel = WhisperModel("small.en", device="cpu", compute_type="int8")
+    except ImportError:
+        wmodel = None
     clips, info = [], []
     for text in LINES:
-        a, sr = k.create(text, voice=VOICE, speed=SPEED, lang="en-us")
+        a, sr = synth(text)
         assert sr == SR
         a = trim(a)
         on, dur = word_onsets(text, a)
+        if wmodel is not None:
+            won, heard = whisper_onsets(text, a, wmodel)
+            print("heard:", heard)
+            if won:
+                on = won
         clips.append(a)
         info.append({"text": text, "dur": dur, "on": on})
 
@@ -164,4 +212,4 @@ def main(model, voices):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(*sys.argv[1:])
