@@ -131,9 +131,11 @@
   <filter id="noise"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix type="saturate" values="0"/></filter>
 </svg>
 
+<script src="timing.js"></script>
 <script>
 /* Deterministic: everything is a pure function of time t (seconds). */
-const DURATION = 18;
+const TM = window.TIMING;
+const DURATION = TM.DURATION;
 const W = 1920, H = 1080;
 const $ = id => document.getElementById(id);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -147,7 +149,8 @@ const WORD_GAP = 0.17;   // measured: a new caption word every ~5 frames at 30 f
 function fillSpread(el, words) { el.innerHTML = words.map(w => `<span>${w}</span>`).join(""); }
 function showSpread(el, t, start, end = Infinity) {
   [...el.children].forEach((s, i) => {
-    const k = prog(t, start + i * WORD_GAP, 0.07);          // ~2 frame pop
+    const at = Array.isArray(start) ? start[i] : start + i * WORD_GAP;   // array = per-word voice times
+    const k = prog(t, at, 0.07);          // ~2 frame pop
     const out = t >= end ? 0 : 1;
     s.style.opacity = k * out;
     s.style.filter = `blur(${(1 - k) * 8}px)`;
@@ -184,15 +187,15 @@ const TITLE = "THE AI RACE";
 const GLYPHS = "abcdefghijklmnopqrstuvwxyz;:/=+<>?";
 
 /* ---------- timeline ---------- */
-const S = { s1: [0, 3.5], s2: [3.5, 5.6], s3: [5.6, 11.8], s4: [11.8, 16], s5: [16, 18] };
+const S = TM.S;
 
 function scene1(t) {
   // slow push on the footage
-  $("s1bg").style.transform = `scale(${lerp(1, 1.06, t / 3.5)})`;
-  showSpread($("cap1"), t, 0.15, 1.75);
+  $("s1bg").style.transform = `scale(${lerp(1, 1.08, t / (S.s1[1] - S.s1[0]))})`;
+  showSpread($("cap1"), t, TM.cap1, TM.slam - 0.05);
 
   // slam: pixel mosaic (2 frames) -> tall stretch (3 frames) -> settle
-  const T0 = 1.8;
+  const T0 = TM.slam;
   const word = $("slamWord"), pix = $("slamPix");
   if (t < T0) { word.style.opacity = 0; pix.style.opacity = 0; return; }
   const dt = t - T0;
@@ -260,12 +263,12 @@ function scene2(t) {
 function layoutCards(t) {
   // one wide card -> splits to two -> splits to three, each newcomer rises from below
   const top = 64, h = 820, m = 72, gap = 26, full = W - 2 * m;
-  const s2 = inOutCubic(prog(t, 2.0, 0.42));   // second card arrives
-  const s3 = inOutCubic(prog(t, 4.0, 0.42));   // third card arrives
+  const s2 = inOutCubic(prog(t, TM.B2, 0.42));   // second card arrives
+  const s3 = inOutCubic(prog(t, TM.B3, 0.42));   // third card arrives
   const n = 1 + s2 + s3;                         // fractional card count
   const wEach = (full - gap * (n - 1)) / n;
   const cards = [...cardsEl.children];
-  const rise = [outExpo(prog(t, 0.1, 0.45)), outExpo(prog(t, 2.0, 0.45)), outExpo(prog(t, 4.0, 0.45))];
+  const rise = [outExpo(prog(t, 0.1, 0.45)), outExpo(prog(t, TM.B2, 0.45)), outExpo(prog(t, TM.B3, 0.45))];
   const present = [1, s2, s3];
   let x = m;
   cards.forEach((c, i) => {
@@ -278,7 +281,7 @@ function layoutCards(t) {
     c.querySelector(".big").style.fontSize = Math.min(220, Math.max(0, w) * 0.8 / (CARDS[i].big.length * 0.6)) + "px";
     x += w + gap * present[i];
     // big title letter by letter, then small spread words
-    const tIn = [0.55, 2.5, 4.5][i];
+    const tIn = [0.55, TM.B2 + 0.5, TM.B3 + 0.5][i];
     [...c.querySelectorAll(".big span")].forEach((s, j) => {
       const k = prog(t, tIn + j * 0.06, 0.06);
       s.style.opacity = k;
@@ -292,25 +295,25 @@ function layoutCards(t) {
 
 function scene3(t) {
   layoutCards(t);
-  showSpread($("bot1"), t, 0.25, 1.95);
-  showSpread($("bot2"), t, 2.25, 3.95);
-  showSpread($("bot3"), t, 4.25);
+  showSpread($("bot1"), t, TM.bot1, TM.B2 - 0.05);
+  showSpread($("bot2"), t, TM.bot2, TM.B3 - 0.05);
+  showSpread($("bot3"), t, TM.bot3);
 }
 
 function scene5(t) {
   const c = $("credits"); c.style.opacity = prog(t, 0.05, 0.25);
 }
 function scene4(t) {
-  $("s4bg").style.transform = `scale(${lerp(1.04, 1.12, t / 4.2)})`;
-  showSpread($("cap4"), t, 0.1);
+  $("s4bg").style.transform = `scale(${lerp(1.04, 1.12, t / (S.s4[1] - S.s4[0]))})`;
+  showSpread($("cap4"), t, TM.cap4);
   const num = $("num");
   [...num.children].forEach((w, i) => {
-    const k = prog(t, 1.0 + i * 0.45, 0.12);
+    const k = prog(t, TM.glow[i], 0.12);
     w.style.opacity = k;
     w.style.filter = `blur(${(1 - k) * 14}px)`;
     w.style.transform = `scaleY(${lerp(1.5, 1, outExpo(k))})`;
   });
-  showSpread($("cap5"), t, 2.6);
+  showSpread($("cap5"), t, TM.cap5);
 }
 
 window.renderAt = function (t) {

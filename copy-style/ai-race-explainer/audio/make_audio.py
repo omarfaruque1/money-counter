@@ -6,11 +6,15 @@ Everything is generated here (no samples), so there are no copyright issues.
 
 Usage: python3 make_audio.py out.wav
 """
-import sys, wave
+import sys, wave, json, os
 import numpy as np
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+T = json.load(open(os.path.join(HERE, "timing.json")))
+SC = T["S"]
+
 SR = 48000
-DUR = 18.0
+DUR = T["DURATION"]
 N = int(SR * DUR)
 rng = np.random.default_rng(7)
 BPM = 90
@@ -213,67 +217,77 @@ def section(start, end, drums=True, bright=1800, bells=True, chord_offset=0):
                     add(music, tb, bell(n), 0.55, pan=-0.35 + 0.1 * (k % 3))
 
 
-# intro: filtered pad, no drums
-section(0.0, 1.8, drums=False, bright=500, bells=False)
+s1, s2, s3, s4, s5 = (SC[k][0] for k in ("s1", "s2", "s3", "s4", "s5"))
+SLAM = T["slam"]
+# intro: filtered pad, no drums (under the first half of the opening line)
+section(0.0, SLAM, drums=False, bright=500, bells=False)
 # drop on the slam word
-section(1.8, 3.5, drums=True, bright=1500, bells=False)
+section(SLAM, s2, drums=True, bright=1500, bells=False)
 # chapter breakdown: drums out, low pad + sub drone
-section(3.5, 5.6, drums=False, bright=700, bells=False, chord_offset=1)
-add(music, 3.5, sub808(midi(29), 2.1), 0.7)
+section(s2, s3, drums=False, bright=700, bells=False, chord_offset=1)
+add(music, s2, sub808(midi(29), s3 - s2), 0.7)
 # cards: full groove
-section(5.6, 11.8, drums=True, bright=1900, bells=True)
-# number/words section: full, brighter
-section(11.8, 16.0, drums=True, bright=2400, bells=True, chord_offset=2)
+section(s3, s4, drums=True, bright=1900, bells=True)
+# closing words: full, brighter
+section(s4, s5, drums=True, bright=2400, bells=True, chord_offset=2)
 # outro: pad tail + last bell
-section(16.0, 18.0, drums=False, bright=900, bells=False)
-add(music, 16.0, bell(69, 2.0), 0.7)
+section(s5, DUR, drums=False, bright=900, bells=False)
+add(music, s5, bell(69, 2.0), 0.7)
 
 for ch in range(2):
     music[ch] = reverb(music[ch], 1.4, 0.18, seed=ch + 1)
 
 # ---------------------------------------------------------------- effects map
-# Scene 1: caption words pop in (0.15 + i*0.17), riser into the slam at 1.8
-for i in range(9):
-    add(sfx, 0.15 + i * 0.17, tick(), 0.7, pan=-0.6 + i * 0.15)
-add(sfx, 1.0, riser(0.8), 0.55)
-add(sfx, 1.8, glitch(0.08), 0.7)                  # pixel mosaic frames
-add(sfx, 1.8, impact(), 0.9)                      # slam
+# Scene 1: caption words pop in on the voice, riser into the slam
+for i, tw in enumerate(T["cap1"]):
+    add(sfx, tw, tick(), 0.6, pan=-0.6 + i * 0.15)
+add(sfx, SLAM - 0.8, riser(0.8), 0.5)
+add(sfx, SLAM, glitch(0.08), 0.7)                  # pixel mosaic frames
+add(sfx, SLAM, impact(), 0.9)                      # slam
 # Scene 2: cut whoosh, dot blip, bar swish, decode chatter, chip lands
-add(sfx, 3.42, whoosh(0.35, up=False), 0.7)
-add(sfx, 3.58, blip(1800, 0.06, 0.35))
-add(sfx, 3.6, whoosh(0.3, up=True, gain=0.6), 0.6, pan=0.2)
+add(sfx, s2 - 0.08, whoosh(0.35, up=False), 0.7)
+add(sfx, s2 + 0.08, blip(1800, 0.06, 0.35))
+add(sfx, s2 + 0.1, whoosh(0.3, up=True, gain=0.6), 0.6, pan=0.2)
 for k in range(26):
-    tk = 4.05 + k * 0.025
-    add(sfx, tk, blip(900 + (k * 377) % 1500, 0.02, 0.12), 1.0, pan=-0.4 + 0.03 * k)
-add(sfx, 4.55, blip(1320, 0.12, 0.3))
-add(sfx, 4.8, riser(0.8), 0.45)
+    add(sfx, s2 + 0.55 + k * 0.025, blip(900 + (k * 377) % 1500, 0.02, 0.12), 0.8, pan=-0.4 + 0.03 * k)
+add(sfx, s2 + 1.05, blip(1320, 0.12, 0.3))
+add(sfx, s3 - 0.8, riser(0.8), 0.4)
 # Scene 3: cards rise (whoosh), titles type (ticks), caption pops
-for t_card, title in ((5.7, "ChatGPT"), (7.6, "Claude"), (9.6, "GPUs")):
+for t_card, title in ((s3 + 0.1, "ChatGPT"), (s3 + T["B2"], "Claude"), (s3 + T["B3"], "GPUs")):
     add(sfx, t_card - 0.05, whoosh(0.5, up=True), 0.75)
     add(sfx, t_card + 0.32, impact(0.35), 0.6)
     for j in range(len(title)):
-        add(sfx, t_card + 0.45 + j * 0.06, tick(0.22), 1.0, pan=-0.3 + 0.1 * j)
-for base, n in ((5.85, 4), (7.85, 4), (9.85, 4)):
-    for i in range(n):
-        add(sfx, base + i * 0.17, tick(), 0.6, pan=-0.6 + 0.4 * i)
-# Scene 4: cut impact, caption pops, three glowing words land with hits
-add(sfx, 11.72, whoosh(0.3, up=False), 0.7)
-add(sfx, 11.8, impact(0.6), 0.8)
-for i in range(4):
-    add(sfx, 11.9 + i * 0.17, tick(), 0.6, pan=-0.6 + 0.4 * i)
-for i, tw in enumerate((12.8, 13.25, 13.7)):
-    add(sfx, tw, impact(0.55 + 0.15 * i), 0.75)
-    add(sfx, tw, glitch(0.05), 0.35)
-for i in range(5):
-    add(sfx, 14.4 + i * 0.17, tick(), 0.5)
+        add(sfx, t_card + 0.45 + j * 0.06, tick(0.22), 0.8, pan=-0.3 + 0.1 * j)
+for key in ("bot1", "bot2", "bot3"):
+    for i, tw in enumerate(T[key]):
+        add(sfx, s3 + tw, tick(), 0.5, pan=-0.6 + 0.4 * i)
+# Scene 4: cut impact, caption pops, glowing words land with hits
+add(sfx, s4 - 0.08, whoosh(0.3, up=False), 0.7)
+add(sfx, s4, impact(0.6), 0.8)
+for i, tw in enumerate(T["cap4"]):
+    add(sfx, s4 + tw, tick(), 0.5, pan=-0.6 + 0.4 * i)
+for i, tw in enumerate(T["glow"]):
+    add(sfx, s4 + tw, impact(0.55 + 0.15 * i), 0.7)
+    add(sfx, s4 + tw, glitch(0.05), 0.3)
+for tw in T["cap5"]:
+    add(sfx, s4 + tw, tick(), 0.4)
 # Scene 5: credits
-add(sfx, 15.95, whoosh(0.5, up=False), 0.5)
+add(sfx, s5 - 0.05, whoosh(0.5, up=False), 0.5)
 
 for ch in range(2):
     sfx[ch] = reverb(sfx[ch], 0.9, 0.12, seed=ch + 11)
 
 # ------------------------------------------------------------------- mix
-mix = music * 0.55 + sfx * 0.8
+# voice: resample 24k -> 48k, light compression, and duck the music under it
+with wave.open(os.path.join(HERE, "vo.wav")) as w:
+    raw = w.readframes(w.getnframes()); vsr = w.getframerate(); sw = w.getsampwidth()
+vo = np.frombuffer(raw, dtype="<i2").astype(float) / 32768 if sw == 2 else np.frombuffer(raw, dtype="<f4").astype(float)
+vo = np.interp(np.arange(N) / SR, np.arange(len(vo)) / vsr, vo, right=0)
+vo = hp(vo, 80)
+vo = np.tanh(vo / (np.abs(vo).max() + 1e-9) * 1.8) / np.tanh(1.8)
+env = onepole(np.abs(vo), 6)                    # slow envelope of the voice
+duck = 1 - 0.55 * np.clip(env / (env.max() * 0.35), 0, 1)
+mix = music * 0.55 * duck + sfx * 0.7 * (0.75 + 0.25 * duck) + vo * 0.9
 fade = np.ones(N)
 fn = int(1.2 * SR)
 fade[-fn:] = np.linspace(1, 0, fn) ** 1.5

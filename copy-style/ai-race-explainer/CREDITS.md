@@ -14,3 +14,8 @@ Photos were darkened, cropped and zoomed for the video. If you post it, keep the
 
 Original, made for this video by `audio/make_audio.py` (synthesized from scratch, no samples), so they're free to use.
 It's modelled on the reference's sound: a dark ~90 BPM cinematic hip-hop beat with heavy sub-bass, plus whooshes, impacts, glitches and digital blips on the edits.
+
+# Voice
+
+AI narration made with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (open-source text-to-speech, Apache 2.0), voice `am_michael`, via `audio/build_vo.py`.
+`build_vo.py` also times every caption, card and hit to the spoken words (`audio/timing.json`, `example/timing.js`).
